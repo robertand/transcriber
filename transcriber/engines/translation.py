@@ -160,18 +160,26 @@ class LLMEngine(TranslationEngine):
             logger.info(f"Loading LLM model: {model_name}")
             
             quantization_config = None
+            device = "cpu"
+            
             if torch.cuda.is_available():
-                quantization_config = BitsAndBytesConfig(
-                    load_in_4bit=True,
-                    bnb_4bit_compute_dtype=torch.float16,
-                )
+                device = "cuda"
+                try:
+                    quantization_config = BitsAndBytesConfig(
+                        load_in_4bit=True,
+                        bnb_4bit_compute_dtype=torch.float16,
+                    )
+                except Exception as e:
+                    logger.warning(f"BitsAndBytes quantization unavailable: {e}. Falling back to full precision on CPU.")
+                    device = "cpu"
+                    quantization_config = None
             
             self.tokenizer = AutoTokenizer.from_pretrained(model_name)
             self.model = AutoModelForCausalLM.from_pretrained(
                 model_name,
                 quantization_config=quantization_config,
-                device_map="auto" if torch.cuda.is_available() else None,
-                torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
+                device_map="auto" if device == "cuda" else None,
+                torch_dtype=torch.float16 if device == "cuda" else torch.float32,
             )
         except Exception as e:
             logger.error(f"Failed to load LLM: {e}")
