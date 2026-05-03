@@ -144,9 +144,20 @@ class TransformersEngine(TranslationEngine):
 class LLMEngine(TranslationEngine):
     """Uses a local LLM for translation with custom prompts."""
     
-    def __init__(self):
+    GEMMA_MODELS = [
+        "google/gemma-2b-it",
+        "google/gemma-2b-it-q4f16_1",
+        "google/gemma-7b-it",
+        "google/gemma-7b-it-q4f16_1",
+        "google/gemma-2-9b-it",
+        "google/gemma-2-9b-it-q4f16_1",
+        "google/gemma-2-27b-it",
+    ]
+    
+    def __init__(self, model_name: str = None):
         self.model = None
         self.tokenizer = None
+        self.current_model = model_name or self.GEMMA_MODELS[0]
     
     def _load_model(self):
         if self.model is not None:
@@ -156,7 +167,7 @@ class LLMEngine(TranslationEngine):
             from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
             import torch
             
-            model_name = "google/gemma-2b-it"
+            model_name = self.current_model
             logger.info(f"Loading LLM model: {model_name}")
             
             quantization_config = None
@@ -229,6 +240,67 @@ class LLMEngine(TranslationEngine):
         return True
 
 
+class VLLMEngine(TranslationEngine):
+    """Uses vLLM for fast LLM inference with Gemma models."""
+    
+    GEMMA_MODELS = LLMEngine.GEMMA_MODELS
+    
+    def __init__(self, model_name: str = "google/gemma-2-9b-it"):
+        self.model = None
+        self.sampling_params = None
+        self.current_model = model_name
+    
+    def _load_model(self):
+        if self.model is not None:
+            return
+        
+        try:
+            from vllm import LLM, SamplingParams
+            import torch
+            
+            logger.info(f"Loading vLLM model: {self.current_model}")
+            
+            self.model = LLM(
+                model=self.current_model,
+                tensor_parallel_size=1,
+                dtype="half" if torch.cuda.is_available() else "float",
+            )
+            self.sampling_params = SamplingParams(
+                temperature=0.3,
+                max_tokens=256,
+            )
+        except ImportError:
+            logger.error("vLLM not installed. Install with: pip install vllm")
+            raise
+        except Exception as e:
+            logger.error(f"Failed to load vLLM model: {e}")
+            raise
+    
+    def translate(self, texts: List[str], source_lang: str, target_lang: str, custom_prompt: str = None) -> List[str]:
+        self._load_model()
+        
+        source_name = LANGUAGES.get(source_lang, source_lang)
+        target_name = LANGUAGES.get(target_lang, target_lang)
+        
+        if custom_prompt:
+            system_prompt = custom_prompt
+        else:
+            system_prompt = f"Translate the following text from {source_name} to {target_name}. Return ONLY the translation, nothing else."
+        
+        results = []
+        for text in texts:
+            prompt = f"{system_prompt}\n\nText: {text}\n\nTranslation:"
+            
+            outputs = self.model.generate([prompt], self.sampling_params)
+            translated = outputs[0].outputs[0].text.strip()
+            results.append(translated)
+        
+        return results
+    
+    def is_language_pair_supported(self, source_lang: str, target_lang: str) -> bool:
+        return True
+
+
 class TranslationManager:
     """Manages translation engines and handles bridge translations."""
     
@@ -236,6 +308,7 @@ class TranslationManager:
         self.engines = {
             "transformers": TransformersEngine(),
             "llm": LLMEngine(),
+            "vllm": VLLMEngine(),
         }
     
     def get_engine(self, engine_name: str) -> TranslationEngine:

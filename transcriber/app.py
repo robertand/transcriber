@@ -704,7 +704,7 @@ def run_translation(
             cancel_check=check_cancel,
         )
         
-        data["segments"] = translated
+        # Store translations separately - don't modify original segments
         if "translations" not in data:
             data["translations"] = {}
         data["translations"][target_lang] = translated
@@ -736,7 +736,26 @@ async def export_srt(request: ExportRequest):
     if not data or not data.get("segments"):
         raise HTTPException(400, "No segments to export")
     
-    segments = data["segments"]
+    # Get segments with translations from translations dict
+    original_segments = data["segments"]
+    segments = original_segments
+    
+    if request.use_translation:
+        # Get translated segments from translations dict
+        translated_segments = data.get("translations", {}).get(request.target_lang or "en")
+        if translated_segments:
+            # Create segments with translation field populated
+            segments = []
+            for orig, trans in zip(original_segments, translated_segments):
+                seg = Segment(
+                    id=orig.id,
+                    start=orig.start,
+                    end=orig.end,
+                    text=orig.text,
+                    translation=trans.translation,
+                )
+                segments.append(seg)
+    
     srt_content = generate_srt(
         segments=segments,
         use_translation=request.use_translation,
@@ -762,7 +781,23 @@ async def export_docx(request: ExportRequest):
     if not data or not data.get("segments"):
         raise HTTPException(400, "No segments to export")
     
-    segments = data["segments"]
+    original_segments = data["segments"]
+    segments = original_segments
+    
+    if request.use_translation and request.target_lang:
+        translated_segments = data.get("translations", {}).get(request.target_lang)
+        if translated_segments:
+            segments = []
+            for orig, trans in zip(original_segments, translated_segments):
+                seg = Segment(
+                    id=orig.id,
+                    start=orig.start,
+                    end=orig.end,
+                    text=orig.text,
+                    translation=trans.translation,
+                )
+                segments.append(seg)
+    
     docx_bytes = generate_docx(
         segments=segments,
         use_translation=request.use_translation,
@@ -783,6 +818,70 @@ async def export_docx(request: ExportRequest):
     return StreamingResponse(
         iter([docx_bytes]),
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/export/srt/original")
+async def export_srt_original(request: ExportRequest):
+    """Export original subtitles only (no translation)."""
+    data = session_data.get(request.session_id)
+    if not data or not data.get("segments"):
+        raise HTTPException(400, "No segments to export")
+    
+    segments = data["segments"]
+    srt_content = generate_srt(
+        segments=segments,
+        use_translation=False,
+        convert_diac=request.convert_diacritics,
+        max_line_chars=request.max_line_chars,
+    )
+    
+    filename = Path(data.get("filename", "subtitles")).stem + "_original.srt"
+    
+    return StreamingResponse(
+        iter([srt_content.encode("utf-8")]),
+        media_type="text/srt",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/export/srt/translated")
+async def export_srt_translated(request: ExportRequest):
+    """Export translated subtitles only."""
+    data = session_data.get(request.session_id)
+    if not data or not data.get("segments"):
+        raise HTTPException(400, "No segments to export")
+    
+    if not request.target_lang or request.target_lang not in data.get("translations", {}):
+        raise HTTPException(400, f"No translation available for language: {request.target_lang}")
+    
+    original_segments = data["segments"]
+    translated_segments = data["translations"][request.target_lang]
+    
+    segments = []
+    for orig, trans in zip(original_segments, translated_segments):
+        seg = Segment(
+            id=orig.id,
+            start=orig.start,
+            end=orig.end,
+            text=orig.text,
+            translation=trans.translation,
+        )
+        segments.append(seg)
+    
+    srt_content = generate_srt(
+        segments=segments,
+        use_translation=True,
+        convert_diac=request.convert_diacritics,
+        max_line_chars=request.max_line_chars,
+    )
+    
+    filename = Path(data.get("filename", "subtitles")).stem + f"_translated_{request.target_lang}.srt"
+    
+    return StreamingResponse(
+        iter([srt_content.encode("utf-8")]),
+        media_type="text/srt",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 

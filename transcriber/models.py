@@ -42,6 +42,7 @@ class ExportRequest(BaseModel):
     session_id: str
     format: str = "srt"  # srt or docx
     use_translation: bool = False
+    target_lang: Optional[str] = None  # language code for translation
     title: Optional[str] = None
     series: Optional[str] = None
     episode: Optional[str] = None
