@@ -1,87 +1,60 @@
-# Active Context: Next.js Starter Template
+# Active Context: Transcriber Application
 
 ## Current State
 
-**Template Status**: ✅ Ready for development
+**Application Status**: ✅ Fully functional - audio/video transcription & translation web app
 
-The template is a clean Next.js 16 starter with TypeScript and Tailwind CSS 4. It's ready for AI-assisted expansion to build any type of application.
+A complete Python/FastAPI application for audio/video transcription using OpenAI Whisper and automatic translation with multiple engines.
 
 ## Recently Completed
 
-- [x] Base Next.js 16 setup with App Router
-- [x] TypeScript configuration with strict mode
-- [x] Tailwind CSS 4 integration
-- [x] ESLint configuration
-- [x] Memory bank documentation
-- [x] Recipe system for common features
+- [x] FastAPI backend with all RESTful endpoints
+- [x] Chunked upload system (10MB chunks, pause/resume/cancel)
+- [x] Whisper transcription engine (tiny/base/small/medium/large/large-v3)
+- [x] GPU (CUDA) support with automatic CPU fallback
+- [x] Translation engine: Transformers (NLLB-200/MarianMT) + LLM (Gemma)
+- [x] Bridge translation for rare languages (via English)
+- [x] Hallucination filtering (regex-based)
+- [x] Intelligent segmentation (VAD, combine short, split long)
+- [x] SRT export with line splitting and diacritics conversion
+- [x] DOCX export with metadata (title, series, translator, editor)
+- [x] Frontend: HTML/CSS/JS with glassmorphism design
+- [x] Frontend: Drag & drop upload with chunk progress indicators
+- [x] Frontend: Video player with synced subtitles
+- [x] Frontend: Inline segment editing
+- [x] Frontend: Toast notifications
+- [x] Automatic cleanup of temp files (24h lifetime)
+- [x] End-to-end tested (upload → transcribe → poll → results)
 
 ## Current Structure
 
 | File/Directory | Purpose | Status |
 |----------------|---------|--------|
-| `src/app/page.tsx` | Home page | ✅ Ready |
-| `src/app/layout.tsx` | Root layout | ✅ Ready |
-| `src/app/globals.css` | Global styles | ✅ Ready |
-| `.kilocode/` | AI context & recipes | ✅ Ready |
+| `transcriber/app.py` | Main FastAPI app with all endpoints | ✅ Ready |
+| `transcriber/config.py` | Configuration constants | ✅ Ready |
+| `transcriber/models.py` | Pydantic data models | ✅ Ready |
+| `transcriber/engines/whisper_engine.py` | Whisper transcription engine | ✅ Ready |
+| `transcriber/engines/translation.py` | Multi-engine translation | ✅ Ready |
+| `transcriber/engines/audio.py` | FFmpeg audio/video processing | ✅ Ready |
+| `transcriber/engines/export.py` | SRT/DOCX export | ✅ Ready |
+| `transcriber/engines/diacritics.py` | Romanian diacritics utils | ✅ Ready |
+| `transcriber/static/index.html` | Frontend HTML | ✅ Ready |
+| `transcriber/static/style.css` | Glassmorphism CSS | ✅ Ready |
+| `transcriber/static/app.js` | Frontend JavaScript | ✅ Ready |
+| `transcriber/requirements.txt` | Python dependencies | ✅ Ready |
 
-## Current Focus
+## Quick Start
 
-The template is ready. Next steps depend on user requirements:
-
-1. What type of application to build
-2. What features are needed
-3. Design/branding preferences
-
-## Quick Start Guide
-
-### To add a new page:
-
-Create a file at `src/app/[route]/page.tsx`:
-```tsx
-export default function NewPage() {
-  return <div>New page content</div>;
-}
+```bash
+cd transcriber
+pip install -r requirements.txt
+python app.py
+# → http://localhost:5000
 ```
-
-### To add components:
-
-Create `src/components/` directory and add components:
-```tsx
-// src/components/ui/Button.tsx
-export function Button({ children }: { children: React.ReactNode }) {
-  return <button className="px-4 py-2 bg-blue-600 text-white rounded">{children}</button>;
-}
-```
-
-### To add a database:
-
-Follow `.kilocode/recipes/add-database.md`
-
-### To add API routes:
-
-Create `src/app/api/[route]/route.ts`:
-```tsx
-import { NextResponse } from "next/server";
-
-export async function GET() {
-  return NextResponse.json({ message: "Hello" });
-}
-```
-
-## Available Recipes
-
-| Recipe | File | Use Case |
-|--------|------|----------|
-| Add Database | `.kilocode/recipes/add-database.md` | Data persistence with Drizzle + SQLite |
-
-## Pending Improvements
-
-- [ ] Add more recipes (auth, email, etc.)
-- [ ] Add example components
-- [ ] Add testing setup recipe
 
 ## Session History
 
 | Date | Changes |
 |------|---------|
-| Initial | Template created with base setup |
+| Initial | Next.js starter template created |
+| 2026-05-03 | Built complete Transcriber app (FastAPI + Whisper + Translation + Frontend) |

@@ -1,0 +1,15 @@
+fastapi==0.115.12
+uvicorn==0.34.2
+pydantic>=2.0
+python-multipart==0.0.20
+openai-whisper @ git+https://github.com/openai/whisper.git
+torch>=2.0
+torchaudio>=2.0
+numpy>=1.24
+transformers>=4.36.0
+sentencepiece>=0.1.99
+accelerate>=0.25.0
+bitsandbytes>=0.41.0;platform_system!="Windows"
+python-docx>=1.1.0
+psutil>=5.9.0
+requests>=2.31.0

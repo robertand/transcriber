@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transcriber - Audio/Video Transcription & Translation</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="toast-container" id="toastContainer"></div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <h1>Transcriber</h1>
+      <p class="subtitle">Audio/Video Transcription & Automatic Translation</p>
+    </header>
+
+    <!-- Upload Section -->
+    <div class="card" id="uploadCard">
+      <div class="card-title"><span class="icon">📁</span> Upload File</div>
+      
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" id="fileInput" accept=".mp4,.avi,.mov,.mkv,.webm,.mxf,.mp3,.wav,.m4a,.flac,.ogg">
+        <div class="upload-icon">⬆️</div>
+        <div class="upload-text">Drag & drop or click to select file</div>
+        <div class="upload-hint">MP4, AVI, MOV, MKV, WebM, MXF, MP3, WAV, M4A (max 50GB)</div>
+      </div>
+
+      <!-- File Preview (hidden initially) -->
+      <div class="file-preview hidden" id="filePreview">
+        <video id="previewVideo" controls style="display:none;"></video>
+        <img id="previewImage" style="display:none;" alt="Preview">
+        <div class="file-info">
+          <span id="fileName">-</span>
+          <span id="fileSize">-</span>
+          <span id="fileDuration">-</span>
+        </div>
+      </div>
+
+      <!-- Upload Progress -->
+      <div class="upload-progress-container hidden" id="uploadProgress">
+        <div class="upload-progress-header">
+          <span id="uploadStatus">Uploading...</span>
+          <span id="uploadPercent">0%</span>
+        </div>
+        <div class="upload-progress-bar">
+          <div class="upload-progress-fill" id="uploadBar" style="width:0%"></div>
+        </div>
+        <div class="upload-stats">
+          <span id="uploadSpeed">0 MB/s</span>
+          <span id="uploadETA">--:-- remaining</span>
+          <span id="uploadChunks">0/0 chunks</span>
+        </div>
+        <div class="chunk-indicators" id="chunkIndicators"></div>
+        <div class="upload-controls">
+          <button class="btn btn-sm btn-secondary" id="pauseUploadBtn" onclick="togglePauseUpload()">⏸ Pause</button>
+          <button class="btn btn-sm btn-danger" id="cancelUploadBtn" onclick="cancelUpload()">✕ Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings + Results Grid (hidden until file uploaded) -->
+    <div class="main-grid hidden" id="mainGrid">
+      <!-- Left: Settings Panel -->
+      <div class="settings-panel">
+        <!-- Model Selection -->
+        <div class="card">
+          <div class="card-title"><span class="icon">🧠</span> Transcription</div>
+          
+          <div class="form-group">
+            <label class="form-label">Whisper Model</label>
+            <div class="model-options" id="modelOptions">
+              <!-- Filled by JS -->
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Language</label>
+            <select class="form-select" id="languageSelect">
+              <option value="">Auto-detect</option>
+            </select>
+          </div>
+
+          <div class="section-title" style="margin-top:16px;">Segmentation</div>
+          
+          <div class="form-group">
+            <label class="form-label">
+              Min Duration: <span class="range-value" id="minDurVal">1.0s</span>
+            </label>
+            <input type="range" id="minDuration" min="0.5" max="3" step="0.1" value="1.0"
+                   oninput="document.getElementById('minDurVal').textContent=this.value+'s'">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">
+              Max Duration: <span class="range-value" id="maxDurVal">5.0s</span>
+            </label>
+            <input type="range" id="maxDuration" min="3" max="10" step="0.5" value="5.0"
+                   oninput="document.getElementById('maxDurVal').textContent=this.value+'s'">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">
+              Max Characters: <span class="range-value" id="maxCharsVal">80</span>
+            </label>
+            <input type="range" id="maxChars" min="40" max="120" step="5" value="80"
+                   oninput="document.getElementById('maxCharsVal').textContent=this.value">
+          </div>
+
+          <div class="form-row" style="margin-top:12px;">
+            <label class="form-checkbox">
+              <input type="checkbox" id="useVAD" checked> VAD (Voice Activity Detection)
+            </label>
+            <label class="form-checkbox">
+              <input type="checkbox" id="combineShort" checked> Combine short segments
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="form-checkbox">
+              <input type="checkbox" id="splitLong" checked> Split long segments
+            </label>
+            <label class="form-checkbox">
+              <input type="checkbox" id="extractAudioOnly"> Extract audio only
+            </label>
+          </div>
+        </div>
+
+        <!-- Translation -->
+        <div class="card">
+          <div class="card-title"><span class="icon">🌐</span> Translation</div>
+          
+          <label class="form-checkbox" style="margin-bottom:12px;">
+            <input type="checkbox" id="enableTranslation"> Enable automatic translation
+          </label>
+
+          <div id="translationOptions" class="hidden">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Engine</label>
+                <select class="form-select" id="translationEngine">
+                  <option value="transformers">Transformers (NLLB-200/MarianMT)</option>
+                  <option value="llm">LLM (Gemma)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Target Language</label>
+                <select class="form-select" id="targetLanguage">
+                  <!-- Filled by JS -->
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Custom Prompt (LLM only)</label>
+              <textarea class="form-textarea" id="customPrompt" placeholder="Translate the following text from {source} to {target}. Return only the translation." rows="3"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Export -->
+        <div class="card" id="exportCard">
+          <div class="card-title"><span class="icon">💾</span> Export</div>
+          
+          <div class="export-options">
+            <div class="export-card" onclick="exportSRT()">
+              <div class="export-icon">📝</div>
+              <div class="export-label">SRT</div>
+              <div class="export-desc">SubRip subtitle format</div>
+            </div>
+            <div class="export-card" onclick="showDocxModal()">
+              <div class="export-icon">📄</div>
+              <div class="export-label">DOCX</div>
+              <div class="export-desc">Professional translator format</div>
+            </div>
+            <div class="export-card" onclick="copyText()">
+              <div class="export-icon">📋</div>
+              <div class="export-label">Copy Text</div>
+              <div class="export-desc">Copy all text to clipboard</div>
+            </div>
+            <div class="export-card" onclick="exportTranslatedSRT()">
+              <div class="export-icon">🌍</div>
+              <div class="export-label">Translated SRT</div>
+              <div class="export-desc">Export translated subtitles</div>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top:12px;">
+            <label class="form-checkbox">
+              <input type="checkbox" id="convertDiacritics"> Convert diacritics (modern → legacy: ș→ş, ț→ţ)
+            </label>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Max line characters: <span class="range-value" id="lineCharsVal">42</span></label>
+            <input type="range" id="maxLineChars" min="38" max="60" value="42"
+                   oninput="document.getElementById('lineCharsVal').textContent=this.value">
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Results Panel -->
+      <div>
+        <!-- Task Progress -->
+        <div class="card hidden" id="taskProgressCard">
+          <div class="card-title"><span class="icon">⏳</span> Processing</div>
+          <div class="task-progress">
+            <div class="progress-bar-container">
+              <div class="progress-bar">
+                <div class="progress-bar-fill" id="taskProgressBar" style="width:0%"></div>
+              </div>
+            </div>
+            <div class="progress-message" id="taskProgressMsg">Waiting...</div>
+            <div style="margin-top:8px;">
+              <span class="status-badge pending" id="taskStatusBadge">pending</span>
+            </div>
+            <div style="margin-top:12px;">
+              <button class="btn btn-sm btn-danger" id="cancelTaskBtn" onclick="cancelTask()">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabs for results -->
+        <div class="card" id="resultsCard">
+          <div class="card-title"><span class="icon">📋</span> Results</div>
+          
+          <div class="tabs">
+            <button class="tab active" data-tab="segments" onclick="switchTab('segments')">Segments</button>
+            <button class="tab" data-tab="fulltext" onclick="switchTab('fulltext')">Full Text</button>
+            <button class="tab" data-tab="player" onclick="switchTab('player')">Video Player</button>
+          </div>
+
+          <!-- Segments Tab -->
+          <div class="tab-content active" id="tab-segments">
+            <div class="segments-container" id="segmentsContainer">
+              <div class="empty-state">
+                <div class="empty-icon">📝</div>
+                <p>Upload a file and start transcription to see segments here.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Full Text Tab -->
+          <div class="tab-content" id="tab-fulltext">
+            <textarea class="full-text-area" id="fullTextArea" placeholder="Full transcription text will appear here..."></textarea>
+            <div style="margin-top:8px;">
+              <button class="btn btn-sm btn-secondary" onclick="copyFullText()">📋 Copy to clipboard</button>
+            </div>
+          </div>
+
+          <!-- Video Player Tab -->
+          <div class="tab-content" id="tab-player">
+            <div class="video-player-container" id="videoPlayerContainer">
+              <video id="mainVideo" preload="metadata">
+                <source src="" type="video/mp4">
+              </video>
+              <div class="subtitle-overlay">
+                <span class="subtitle-text" id="subtitleText"></span>
+              </div>
+              <div class="player-controls">
+                <button class="player-btn" id="playPauseBtn" onclick="togglePlay()">▶</button>
+                <span class="player-time" id="playerTime">0:00 / 0:00</span>
+                <div class="player-progress" id="playerProgress" onclick="seekVideo(event)">
+                  <div class="player-progress-fill" id="playerProgressFill" style="width:0%"></div>
+                </div>
+                <button class="player-btn" onclick="toggleFullscreen()">⛶</button>
+              </div>
+            </div>
+            <p style="font-size:0.8rem; color:var(--text-muted); margin-top:8px;">Switch to this tab to see video with synced subtitles.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Action Button -->
+  <button class="fab" id="startFab" title="Start Processing" onclick="startProcessing()" disabled>
+    ▶
+  </button>
+
+  <!-- DOCX Export Modal -->
+  <div class="modal-overlay hidden" id="docxModal">
+    <div class="modal">
+      <div class="modal-title">Export DOCX</div>
+      <div class="form-group">
+        <label class="form-label">Title</label>
+        <input class="form-input" id="docxTitle" placeholder="Movie/Episode title">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Series</label>
+          <input class="form-input" id="docxSeries" placeholder="Series name">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Episode</label>
+          <input class="form-input" id="docxEpisode" placeholder="S01E01">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Translator</label>
+          <input class="form-input" id="docxTranslator" placeholder="Name">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Editor</label>
+          <input class="form-input" id="docxEditor" placeholder="Name">
+        </div>
+      </div>
+      <div class="btn-group" style="justify-content:flex-end; margin-top:16px;">
+        <button class="btn btn-secondary" onclick="closeDocxModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="exportDOCX()">Export DOCX</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
